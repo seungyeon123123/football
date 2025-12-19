@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>유럽 축구 대시보드</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: radial-gradient(circle at top, #02091f 0, #020617 45%, #020617 100%);
+      color: #e5e7eb;
+    }
+    .nav-bg {
+      background: rgba(15,23,42,0.9);
+      backdrop-filter: blur(10px);
+    }
+    .card-navy {
+      background-color: #02091f;
+      border-radius: 1rem;
+      border: 1px solid #1f2937;
+    }
+    .tab-btn { width: 50%; }
+  </style>
+</head>
+<body>
+<nav class="navbar nav-bg navbar-dark mb-3">
+  <div class="container-fluid">
+    <span class="navbar-brand fw-bold">⚽ 유럽 축구 리그</span>
+    <form class="d-flex" method="get" action="/">
+      <select class="form-select form-select-sm me-2" name="league">
+        {% for lg in leagues %}
+          <option value="{{ lg }}" {% if lg == current_league %}selected{% endif %}>{{ lg }}</option>
+        {% endfor %}
+      </select>
+      <select class="form-select form-select-sm me-2" name="mode">
+        <option value="all" {% if mode == 'all' %}selected{% endif %}>전체</option>
+        <option value="past" {% if mode == 'past' %}selected{% endif %}>지난 경기</option>
+        <option value="future" {% if mode == 'future' %}selected{% endif %}>예정 경기</option>
+      </select>
+      <button class="btn btn-primary btn-sm" type="submit">적용</button>
+    </form>
+  </div>
+</nav>
+
+<div class="container px-2 pb-4">
+
+  <div class="btn-group mb-3 w-100" role="group">
+    <input type="radio" class="btn-check" name="viewTab" id="tabStandings" autocomplete="off" checked>
+    <label class="btn btn-outline-light tab-btn" for="tabStandings">🏅 순위</label>
+
+    <input type="radio" class="btn-check" name="viewTab" id="tabFixtures" autocomplete="off">
+    <label class="btn btn-outline-light tab-btn" for="tabFixtures">📅 일정</label>
+  </div>
+
+  <!-- 순위 -->
+  <div id="panelStandings">
+    {% if table_error %}
+      <div class="alert alert-danger">{{ table_error }}</div>
+    {% endif %}
+    {% if standings|length == 0 and not table_error %}
+      <div class="text-center text-secondary">순위 데이터가 없습니다.</div>
+    {% endif %}
+
+    {% for row in standings %}
+      <div class="card card-navy mb-2 p-2">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge text-bg-primary me-2">#{{ row.position }}</span>
+            <span class="fw-semibold">{{ row.team }}</span>
+          </div>
+          <div class="text-end small text-secondary">
+            <div>경기 {{ row.played }} | 승점 <span class="fw-bold text-light">{{ row.points }}</span></div>
+            <div>승 {{ row.won }} · 무 {{ row.draw }} · 패 {{ row.lost }}</div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- 일정 -->
+  <div id="panelFixtures" class="d-none">
+
+    <!-- 월 네비게이션 -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <a class="btn btn-sm btn-outline-light"
+         href="/?league={{ current_league }}&mode={{ mode }}&year={{ prev_year }}&month={{ prev_month }}">
+        ←
+      </a>
+      <div class="fw-bold">
+        {{ year }}년 {{ "%02d"|format(month) }}월
+      </div>
+      <a class="btn btn-sm btn-outline-light"
+         href="/?league={{ current_league }}&mode={{ mode }}&year={{ next_year }}&month={{ next_month }}">
+        →
+      </a>
+    </div>
+
+    {% if fix_error %}
+      <div class="alert alert-danger">{{ fix_error }}</div>
+    {% endif %}
+    {% if fixtures|length == 0 and not fix_error %}
+      <div class="text-center text-secondary mt-3">이 달에는 일정이 없습니다.</div>
+    {% endif %}
+
+    {% for m in fixtures %}
+      <div class="card card-navy mb-2 p-2">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <div class="small text-secondary">
+            {{ m.date }} · {{ m.time }} (KST)
+          </div>
+          <div>
+            {% if m.status == 'FINISHED' %}
+              <span class="badge" style="background-color:#22c55e;color:#ffffff;">경기종료</span>
+            {% elif m.status == 'TIMED' or m.status == 'SCHEDULED' %}
+              <span class="badge" style="background-color:#ef4444;color:#ffffff;">예정</span>
+            {% else %}
+              <span class="badge bg-secondary text-white">{{ m.status }}</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="text-start">
+            <div class="fw-semibold">{{ m.home }}</div>
+            <div class="fw-semibold">{{ m.away }}</div>
+          </div>
+          <div class="text-end">
+            <div class="fs-5 fw-bold">{{ m.score }}</div>
+          </div>
+        </div>
+
+        {% if m.status == 'FINISHED' %}
+        <div class="d-flex justify-content-end">
+          <a
+            class="btn btn-sm btn-outline-info"
+            target="_blank"
+            rel="noopener noreferrer"
+            href="https://www.youtube.com/results?search_query={{ (m.home ~ ' ' ~ m.away ~ ' 하이라이트 ' ~ m.date).replace(' ', '+') }}"
+          >
+            유튜브 하이라이트 🔗
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<script>
+  const radioStand = document.getElementById('tabStandings');
+  const radioFix = document.getElementById('tabFixtures');
+  const panelStand = document.getElementById('panelStandings');
+  const panelFix = document.getElementById('panelFixtures');
+
+  radioStand.addEventListener('change', () => {
+    panelStand.classList.remove('d-none');
+    panelFix.classList.add('d-none');
+  });
+  radioFix.addEventListener('change', () => {
+    panelStand.classList.add('d-none');
+    panelFix.classList.remove('d-none');
+  });
+</script>
+</body>
+</html>
